@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Perovskite MCP Tool Console</title>
+<style>
+/* ============================================================
+   Reset & Base
+   ============================================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f5f5f5; --surface: #fff; --border: #e0e0e0;
+  --text: #333; --text-secondary: #666; --text-muted: #999;
+  --primary: #2563eb; --primary-hover: #1d4ed8; --primary-light: #eff6ff;
+  --success: #16a34a; --success-bg: #f0fdf4;
+  --error: #dc2626; --error-bg: #fef2f2;
+  --warn: #d97706; --warn-bg: #fffbeb;
+  --code-bg: #1e1e2e; --code-text: #cdd6f4;
+  --radius: 8px; --shadow: 0 1px 3px rgba(0,0,0,0.08);
+  --font-mono: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace;
+}
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; }
+
+/* ============================================================
+   Layout
+   ============================================================ */
+#app { display: grid; grid-template-columns: 280px 1fr 340px; grid-template-rows: 48px 1fr 32px; height: 100vh; }
+#header { grid-column: 1 / -1; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 16px; gap: 12px; }
+#header h1 { font-size: 15px; font-weight: 600; }
+#header .badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--primary-light); color: var(--primary); }
+#header .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+#header .dot.ok { background: var(--success); }
+#header .dot.err { background: var(--error); }
+#sidebar { background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; padding: 8px 0; }
+#main { overflow-y: auto; padding: 20px; }
+#workflow-panel { background: var(--surface); border-left: 1px solid var(--border); overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+#statusbar { grid-column: 1 / -1; background: var(--surface); border-top: 1px solid var(--border); display: flex; align-items: center; padding: 0 16px; font-size: 11px; color: var(--text-muted); gap: 16px; }
+
+/* ============================================================
+   Sidebar
+   ============================================================ */
+#search { margin: 0 12px 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; width: calc(100% - 24px); outline: none; }
+#search:focus { border-color: var(--primary); }
+.cat-header { font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); padding: 8px 16px 4px; letter-spacing: 0.5px; cursor: pointer; user-select: none; display: flex; justify-content: space-between; }
+.cat-header .count { font-weight: 400; }
+.tool-item { padding: 7px 16px 7px 24px; cursor: pointer; font-size: 13px; color: var(--text-secondary); border-left: 3px solid transparent; transition: all 0.12s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tool-item:hover { background: #f8f8f8; color: var(--text); }
+.tool-item.active { background: var(--primary-light); color: var(--primary); border-left-color: var(--primary); font-weight: 500; }
+.tool-item.hidden { display: none; }
+
+/* ============================================================
+   Main Content
+   ============================================================ */
+.tool-header { margin-bottom: 16px; }
+.tool-header h2 { font-size: 18px; margin-bottom: 4px; }
+.tool-header .meta { font-size: 12px; color: var(--text-muted); display: flex; gap: 10px; align-items: center; }
+.tag { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 11px; font-weight: 500; }
+.tag-cat { background: #ede9fe; color: #7c3aed; }
+.tag-arch { background: #fce7f3; color: #be185d; }
+.desc-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 16px; font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
+.param-form { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+.param-form h3 { font-size: 14px; margin-bottom: 12px; }
+.param-row { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+.param-row .label-col { width: 160px; flex-shrink: 0; padding-top: 4px; }
+.param-row label { font-size: 12px; font-weight: 500; display: block; }
+.param-row label .req { color: var(--error); margin-left: 2px; }
+.param-row .type-hint { font-size: 10px; color: var(--text-muted); }
+.param-row .input-col { flex: 1; }
+.param-row input[type="text"], .param-row input[type="number"], .param-row textarea, .param-row select { width: 100%; padding: 6px 10px; border: 1px solid var(--border); border-radius: 5px; font-size: 13px; font-family: var(--font-mono); outline: none; }
+.param-row input:focus, .param-row textarea:focus, .param-row select:focus { border-color: var(--primary); }
+.param-row textarea { min-height: 60px; resize: vertical; }
+.param-row input[type="checkbox"] { width: auto; margin-top: 6px; transform: scale(1.15); }
+.btn { padding: 8px 20px; border: none; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; transition: background 0.15s; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-sm { padding: 4px 10px; font-size: 11px; }
+.btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-secondary); }
+.btn-outline:hover { background: #f5f5f5; }
+
+/* Result area */
+.result-area { margin-top: 16px; }
+.result-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.result-status { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 4px; }
+.result-status.ok { background: var(--success-bg); color: var(--success); }
+.result-status.err { background: var(--error-bg); color: var(--error); }
+.result-time { font-size: 11px; color: var(--text-muted); }
+.result-json { background: var(--code-bg); color: var(--code-text); border-radius: var(--radius); padding: 14px; font-family: var(--font-mono); font-size: 12px; line-height: 1.7; overflow-x: auto; max-height: 500px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; }
+.warn-list { margin-top: 8px; }
+.warn-list .warn-item { font-size: 12px; padding: 4px 10px; background: var(--warn-bg); color: var(--warn); border-radius: 4px; margin-bottom: 4px; }
+.next-actions { margin-top: 8px; }
+.next-actions .na-item { font-size: 12px; padding: 4px 10px; background: var(--primary-light); color: var(--primary); border-radius: 4px; margin-bottom: 4px; cursor: pointer; }
+.next-actions .na-item:hover { text-decoration: underline; }
+.empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+.empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+
+/* ============================================================
+   Workflow Panel
+   ============================================================ */
+#workflow-panel h3 { font-size: 13px; font-weight: 600; }
+.wf-card { background: #fafafa; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; font-size: 12px; }
+.wf-card .wf-name { font-weight: 600; margin-bottom: 6px; font-size: 12px; }
+.wf-steps { display: flex; flex-direction: column; gap: 4px; }
+.wf-step { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 11px; color: var(--text-secondary); }
+.wf-step .step-num { width: 18px; height: 18px; border-radius: 50%; background: var(--border); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; color: var(--text-muted); flex-shrink: 0; }
+.wf-step.done .step-num { background: var(--success); color: #fff; }
+.wf-step.running .step-num { background: var(--primary); color: #fff; animation: pulse 0.8s infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+.wf-arrow { color: var(--text-muted); font-size: 10px; padding-left: 7px; }
+.wf-run-btn { margin-top: 8px; width: 100%; }
+
+/* ============================================================
+   JSON Tree Viewer
+   ============================================================ */
+.json-tree { font-family: var(--font-mono); font-size: 12px; line-height: 1.6; }
+.json-node { margin-left: 0; }
+.json-children { margin-left: 18px; border-left: 1px solid #444; padding-left: 8px; }
+.json-toggle { cursor: pointer; color: #89b4fa; margin-right: 4px; user-select: none; display: inline-block; width: 14px; }
+.json-key { color: #f9e2af; }
+.json-string { color: #a6e3a1; }
+.json-number { color: #fab387; }
+.json-boolean { color: #cba6f7; }
+.json-null { color: #6c7086; }
+.json-bracket { color: #89b4fa; }
+
+/* ============================================================
+   Utility
+   ============================================================ */
+.spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.copy-btn { cursor: pointer; background: none; border: 1px solid var(--border); color: var(--text-muted); padding: 2px 8px; border-radius: 4px; font-size: 10px; float: right; }
+.copy-btn:hover { background: #f0f0f0; }
+
+/* Collapsible workflow panel */
+@media (max-width: 1100px) {
+  #app { grid-template-columns: 240px 1fr 0px; }
+  #workflow-panel { display: none; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HEADER -->
+  <div id="header">
+    <h1>Perovskite MCP Tool Console</h1>
+    <span id="server-badge" class="badge"><span class="dot err"></span> disconnected</span>
+    <span style="flex:1"></span>
+    <span style="font-size:12px;color:var(--text-muted)">Phase 1 — Mock Tools</span>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <input id="search" type="text" placeholder="Filter tools..." oninput="filterTools()">
+    <div id="sidebar-content"></div>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main">
+    <div class="empty-state" id="empty-state">
+      <div class="icon">&#x2699;</div>
+      <div style="font-size:16px;font-weight:600;margin-bottom:4px">Select a tool from the sidebar</div>
+      <div style="font-size:13px">58 tools across 3 categories — materials_design, mechanism, and characterization_prediction</div>
+    </div>
+    <div id="tool-content" style="display:none"></div>
+  </div>
+
+  <!-- WORKFLOW PANEL -->
+  <div id="workflow-panel">
+    <h3>Workflow Chains</h3>
+    <div id="wf-list"></div>
+  </div>
+
+  <!-- STATUSBAR -->
+  <div id="statusbar">
+    <span id="sb-tool-count">Tools: --</span>
+    <span id="sb-last-time"></span>
+    <span id="sb-conn" style="margin-left:auto"></span>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// State
+// ============================================================
+const S = {
+  tools: [],
+  categories: [],
+  selected: null,
+  results: null,
+  loading: false,
+  serverOk: false,
+};
+
+// ============================================================
+// API
+// ============================================================
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  return res.json();
+}
+
+async function checkHealth() {
+  try {
+    const r = await api('/api/health');
+    S.serverOk = r.status === 'healthy';
+    updateServerDot();
+    document.getElementById('sb-tool-count').textContent = `Tools: ${r.tool_count || '--'}`;
+    document.getElementById('sb-conn').textContent = S.serverOk ? 'connected' : 'error';
+    if (S.serverOk && S.tools.length === 0) await loadTools();
+  } catch(e) {
+    S.serverOk = false;
+    updateServerDot();
+  }
+}
+
+async function loadTools() {
+  try {
+    const r = await api('/api/tools');
+    S.tools = r.tools || [];
+    S.categories = r.categories || [];
+    renderSidebar();
+    renderWorkflows();
+    document.getElementById('sb-tool-count').textContent = `Tools: ${S.tools.length}`;
+  } catch(e) { console.error(e); }
+}
+
+async function executeTool(name, params) {
+  S.loading = true;
+  try {
+    const r = await api(`/api/tools/${name}/execute`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({tool_name: name, parameters: params}),
+    });
+    S.results = r;
+    document.getElementById('sb-last-time').textContent = `Last: ${r.execution_time_ms?.toFixed(1) || 0}ms`;
+    renderResults();
+  } catch(e) {
+    S.results = {success: false, error: String(e)};
+    renderResults();
+  }
+  S.loading = false;
+}
+
+// ============================================================
+// Render: Sidebar
+// ============================================================
+function renderSidebar() {
+  const groups = {};
+  for (const t of S.tools) {
+    if (!groups[t.category]) groups[t.category] = [];
+    groups[t.category].push(t);
+  }
+  let html = '';
+  for (const cat of Object.keys(groups).sort()) {
+    const tools = groups[cat];
+    html += `<div class="cat-header" onclick="toggleCat(this)">${formatCat(cat)} <span class="count">${tools.length}</span></div>`;
+    for (const t of tools) {
+      const cls = S.selected && S.selected.name === t.name ? ' active' : '';
+      html += `<div class="tool-item${cls}" data-cat="${cat}" data-name="${t.name}" onclick="selectTool('${t.name}')" title="${escHtml(t.description)}">${t.name}</div>`;
+    }
+  }
+  document.getElementById('sidebar-content').innerHTML = html;
+}
+
+function formatCat(c) {
+  return c.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+}
+
+function toggleCat(el) {
+  const cat = el.textContent.trim().split(' ')[0].toLowerCase().replace(/\s/g, '_');
+  const items = document.querySelectorAll(`.tool-item[data-cat="${cat}"]`);
+  const hidden = items.length > 0 && items[0].style.display === 'none';
+  items.forEach(i => i.style.display = hidden ? '' : 'none');
+}
+
+function filterTools() {
+  const q = document.getElementById('search').value.toLowerCase();
+  document.querySelectorAll('.tool-item').forEach(el => {
+    el.classList.toggle('hidden', q !== '' && !el.textContent.toLowerCase().includes(q));
+  });
+}
+
+function selectTool(name) {
+  S.selected = S.tools.find(t => t.name === name);
+  S.results = null;
+  renderSidebar();
+  renderToolDetail();
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('tool-content').style.display = '';
+}
+
+// ============================================================
+// Render: Tool Detail + Parameter Form
+// ============================================================
+function renderToolDetail() {
+  const t = S.selected;
+  if (!t) return;
+  let html = `<div class="tool-header">
+    <h2>${t.name}</h2>
+    <div class="meta">
+      <span class="tag tag-cat">${formatCat(t.category)}</span>
+      <span class="tag tag-arch">${t.architecture}</span>
+      <span>v${t.version}</span>
+    </div>
+  </div>`;
+  if (t.description) html += `<div class="desc-block">${escHtml(t.description)}</div>`;
+
+  // Parameter form
+  html += `<div class="param-form"><h3>Parameters</h3>`;
+  if (t.parameters.length === 0) {
+    html += `<div style="font-size:12px;color:var(--text-muted)">No parameters required</div>`;
+  } else {
+    html += `<form id="exec-form" onsubmit="handleSubmit(event)">`;
+    for (const p of t.parameters) {
+      html += renderParamRow(p);
+    }
+    html += `<div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+      <button type="submit" class="btn btn-primary" id="exec-btn">Execute</button>
+      <span id="exec-spinner" style="display:none" class="spinner"></span>
+    </div>`;
+    html += `</form>`;
+  }
+  html += `</div>`;
+
+  // Results area
+  html += `<div class="result-area" id="result-area"></div>`;
+
+  document.getElementById('tool-content').innerHTML = html;
+  if (S.results) renderResults();
+}
+
+function renderParamRow(p) {
+  let input = '';
+  const esc = (s) => s ? escHtml(String(s)) : '';
+  if (p.type === 'boolean') {
+    const checked = p.default === true ? ' checked' : '';
+    input = `<input type="checkbox" name="${esc(p.name)}" id="p-${esc(p.name)}"${checked}>`;
+  } else if (p.type === 'array' || p.type === 'object') {
+    const placeholder = p.type === 'array' ? '["item1", "item2"]' : '{"key": "value"}';
+    input = `<textarea name="${esc(p.name)}" id="p-${esc(p.name)}" placeholder="${placeholder}"></textarea>`;
+    if (p.description) input += `<div class="type-hint">${esc(p.description)}</div>`;
+  } else if (p.name === 'sub_command' || p.name === 'contact_type' || p.name === 'mode' || p.name === 'format' || p.name === 'perovskite_type' || p.name === 'target' || p.name === 'model_type' || p.name === 'spectrum' || p.name === 'condition' || p.name === 'migrating_species' || p.name === 'target_family' || p.name === 'rule_set' || p.name === 'phase_type' || p.name === 'functional' || p.name === 'workflow_type' || p.name === 'database' || p.name === 'code' || p.name === 'structure_type') {
+    // Select for known enum-like params
+    input = `<select name="${esc(p.name)}" id="p-${esc(p.name)}">`;
+    const opts = getEnumOptions(p);
+    for (const o of opts) {
+      const sel = o === p.default ? ' selected' : '';
+      input += `<option value="${o}"${sel}>${o}</option>`;
+    }
+    input += `</select>`;
+    if (p.description) input += `<div class="type-hint">${esc(p.description)}</div>`;
+  } else if (p.type === 'number' || p.type === 'integer') {
+    const step = p.type === 'integer' ? '1' : 'any';
+    const defVal = p.default != null ? ` value="${p.default}"` : '';
+    input = `<input type="number" step="${step}" name="${esc(p.name)}" id="p-${esc(p.name)}"${defVal} placeholder="${esc(p.description)}">`;
+  } else {
+    const defVal = p.default != null ? ` value="${esc(String(p.default))}"` : '';
+    input = `<input type="text" name="${esc(p.name)}" id="p-${esc(p.name)}"${defVal} placeholder="${esc(p.description)}">`;
+  }
+  const req = p.required ? '<span class="req">*</span>' : '';
+  return `<div class="param-row">
+    <div class="label-col"><label for="p-${esc(p.name)}">${esc(p.name)}${req}</label><div class="type-hint">${p.type}${p.items_type ? ' of ' + p.items_type : ''}</div></div>
+    <div class="input-col">${input}</div>
+  </div>`;
+}
+
+function getEnumOptions(p) {
+  const maps = {
+    sub_command: {
+      structure_builder: ['build_structure', 'make_supercell', 'substitute_sites', 'write_structure'],
+      materials_project_query: ['query_materials_project', 'fetch_structure', 'fetch_formation_energy', 'compare_with_database'],
+    },
+    perovskite_type: { default: ['ABX3', 'A2BBX6', 'hybrid', 'unknown'] },
+    contact_type: { default: ['ETL', 'HTL'] },
+    mode: { default: ['JV', 'hysteresis', 'impedance', 'transient'] },
+    format: { default: ['mock', 'XDATCAR', 'xyz', 'extxyz', 'ase_traj', 'lammps_dump'] },
+    target: { default: ['PCE', 'Jsc', 'stability', 'morphology_score'] },
+    model_type: { default: ['random_forest', 'xgboost', 'gaussian_process'] },
+    spectrum: { default: ['AM1.5G_mock'] },
+    condition: { default: ['MPP_85C', 'ISOS-L-1', 'ISOS-D-1', 'dark_storage', 'MPP_25C'] },
+    migrating_species: { default: ['I-', 'Br-', 'Cl-', 'MA+', 'FA+', 'Cs+', 'Pb2+'] },
+    target_family: { default: ['ABX3', 'A2BBX6', '2D', 'hybrid'] },
+    rule_set: { default: ['charge_neutrality', 'electronegativity', 'both'] },
+    phase_type: { default: ['RP', 'DJ'] },
+    functional: { default: ['PBE', 'PBEsol', 'SCAN', 'LDA'] },
+    workflow_type: { default: ['relax', 'static', 'band_structure', 'dos'] },
+    database: { default: ['materials_project', 'oqmd', 'nomad', 'optimade'] },
+    code: { default: ['vasp', 'qe', 'siesta', 'nwchem'] },
+    structure_type: { default: ['ABX3', 'A2BBX6', '2D_RP', '2D_DJ', 'hybrid'] },
+  };
+  const m = maps[p.name];
+  if (!m) return [];
+  const tool = S.selected?.name;
+  if (p.name === 'sub_command') return m.sub_command[tool] || m.sub_command.structure_builder;
+  return m.default || [];
+}
+
+async function handleSubmit(e) {
+  e.preventDefault();
+  if (!S.selected) return;
+  const params = {};
+  const form = document.getElementById('exec-form');
+  for (const p of S.selected.parameters) {
+    const el = form.elements[p.name];
+    if (!el) continue;
+    let val;
+    if (p.type === 'boolean') {
+      val = el.checked;
+    } else if (p.type === 'array' || p.type === 'object') {
+      const raw = el.value.trim();
+      if (!raw) { if (p.required) { alert(`Parameter '${p.name}' is required`); return; } continue; }
+      try { val = JSON.parse(raw); } catch(ex) { alert(`Invalid JSON in '${p.name}': ${ex.message}`); return; }
+    } else if (p.type === 'number') {
+      const raw = el.value.trim();
+      if (!raw) { if (p.required) { alert(`Parameter '${p.name}' is required`); return; } continue; }
+      val = parseFloat(raw);
+    } else if (p.type === 'integer') {
+      const raw = el.value.trim();
+      if (!raw) { if (p.required) { alert(`Parameter '${p.name}' is required`); return; } continue; }
+      val = parseInt(raw, 10);
+    } else {
+      val = el.value.trim();
+      if (!val && p.required) { alert(`Parameter '${p.name}' is required`); return; }
+      if (!val) continue;
+    }
+    params[p.name] = val;
+  }
+
+  document.getElementById('exec-btn').disabled = true;
+  document.getElementById('exec-spinner').style.display = 'inline-block';
+  document.getElementById('result-area').innerHTML = '';
+  await executeTool(S.selected.name, params);
+  document.getElementById('exec-btn').disabled = false;
+  document.getElementById('exec-spinner').style.display = 'none';
+}
+
+// ============================================================
+// Render: Results
+// ============================================================
+function renderResults() {
+  const r = S.results;
+  if (!r) return;
+  const area = document.getElementById('result-area');
+  if (!area) return;
+  let html = '';
+  const ok = r.success;
+  html += `<div class="result-header">
+    <span class="result-status ${ok ? 'ok' : 'err'}">${ok ? 'SUCCESS' : 'ERROR'}</span>
+    <span class="result-time">${r.execution_time_ms?.toFixed(1) || 0} ms</span>
+    <button class="copy-btn" onclick="copyResult()">Copy JSON</button>
+  </div>`;
+
+  if (!ok && r.error) {
+    html += `<div style="color:var(--error);font-size:13px;margin-bottom:8px">${escHtml(r.error)}</div>`;
+  }
+
+  if (r.data != null) {
+    html += `<div class="result-json"><div class="json-tree" id="json-root"></div></div>`;
+  }
+
+  if (r.warnings && r.warnings.length) {
+    html += `<div class="warn-list">${r.warnings.map(w => `<div class="warn-item">&#x26A0; ${escHtml(w)}</div>`).join('')}</div>`;
+  }
+  if (r.next_actions && r.next_actions.length) {
+    html += `<div class="next-actions">${r.next_actions.map(a => `<div class="na-item">&#x2192; ${escHtml(a)}</div>`).join('')}</div>`;
+  }
+
+  area.innerHTML = html;
+
+  // Render JSON tree
+  if (r.data != null) {
+    const root = document.getElementById('json-root');
+    if (root) root.innerHTML = buildJsonTree(r.data);
+  }
+}
+
+function buildJsonTree(obj, depth=0) {
+  if (obj === null) return '<span class="json-null">null</span>';
+  if (typeof obj === 'boolean') return `<span class="json-boolean">${obj}</span>`;
+  if (typeof obj === 'number') return `<span class="json-number">${obj}</span>`;
+  if (typeof obj === 'string') {
+    const truncated = obj.length > 200 ? obj.slice(0,200) + '...' : obj;
+    return `<span class="json-string">"${escHtml(truncated)}"</span>`;
+  }
+  if (Array.isArray(obj)) {
+    if (obj.length === 0) return '<span class="json-bracket">[]</span>';
+    const id = 'arr-' + Math.random().toString(36).slice(2,8);
+    let html = `<span class="json-toggle" onclick="toggleNode('${id}')">&#x25BC;</span><span class="json-bracket">[</span>`;
+    html += `<span class="json-bracket" style="color:#6c7086"> ${obj.length} items</span>`;
+    html += `<div class="json-children" id="${id}">`;
+    obj.forEach((item, i) => {
+      html += `<div>${buildJsonTree(item, depth+1)}${i < obj.length-1 ? ',' : ''}</div>`;
+    });
+    html += `</div><span class="json-bracket">]</span>`;
+    return html;
+  }
+  if (typeof obj === 'object') {
+    const keys = Object.keys(obj);
+    if (keys.length === 0) return '<span class="json-bracket">{}</span>';
+    const id = 'obj-' + Math.random().toString(36).slice(2,8);
+    let html = `<span class="json-toggle" onclick="toggleNode('${id}')">&#x25BC;</span><span class="json-bracket">{</span>`;
+    html += `<span class="json-bracket" style="color:#6c7086"> ${keys.length} keys</span>`;
+    html += `<div class="json-children" id="${id}">`;
+    keys.forEach((k, i) => {
+      html += `<div><span class="json-key">"${escHtml(k)}"</span>: ${buildJsonTree(obj[k], depth+1)}${i < keys.length-1 ? ',' : ''}</div>`;
+    });
+    html += `</div><span class="json-bracket">}</span>`;
+    return html;
+  }
+  return String(obj);
+}
+
+function toggleNode(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const toggle = el.previousElementSibling;
+  // Find the toggle span before this node
+  const parentDiv = el.parentElement;
+  const allToggles = parentDiv.querySelectorAll('.json-toggle');
+  let toggleSpan = null;
+  for (const t of allToggles) {
+    if (t.nextElementSibling && t.nextElementSibling.nextElementSibling === el) { toggleSpan = t; break; }
+    // simpler: find toggle in the same parent before this children div
+  }
+  // brute-force: find toggle in prev siblings
+  let node = el.previousSibling;
+  while (node) {
+    if (node.classList && node.classList.contains('json-toggle')) { toggleSpan = node; break; }
+    node = node.previousSibling;
+  }
+  if (el.style.display === 'none') {
+    el.style.display = '';
+    if (toggleSpan) toggleSpan.innerHTML = '&#x25BC;';
+  } else {
+    el.style.display = 'none';
+    if (toggleSpan) toggleSpan.innerHTML = '&#x25B6;';
+  }
+}
+
+function copyResult() {
+  const r = S.results;
+  if (!r) return;
+  navigator.clipboard.writeText(JSON.stringify(r, null, 2)).then(() => {
+    const btns = document.querySelectorAll('.copy-btn');
+    btns.forEach(b => { b.textContent = 'Copied!'; setTimeout(() => b.textContent = 'Copy JSON', 1500); });
+  });
+}
+
+// ============================================================
+// Workflow Chains
+// ============================================================
+const WORKFLOWS = [
+  {
+    name: 'MD → PDynA → Instability',
+    steps: [
+      {tool: 'run_mace_md_mock', params: {structure_id: 'CsPbI3', temperature_K: 350},
+       extract: (r) => ({trajectory_id: r.data?.trajectory_id})},
+      {tool: 'analyze_pdyna_descriptors_mock', params: {perovskite_type: 'ABX3'},
+       mapKey: (prev) => ({trajectory_id: prev.trajectory_id}),
+       extract: (r) => ({pdyna_data: r.data})},
+      {tool: 'infer_dynamic_instability_mechanism', params: {migration_barrier_eV: 0.32, temperature_K: 350},
+       mapKey: (prev) => ({pdyna_descriptors: prev.pdyna_data})},
+    ]
+  },
+  {
+    name: 'Defect → IonMonger → Hysteresis',
+    steps: [
+      {tool: 'compute_defect_formation_energy',
+       params: {defect_total_energy: -495.5, pristine_total_energy: -500.0, chemical_potentials: '{"I":-1.5}', charge_state: -1, fermi_level: 0.3},
+       extract: (r) => ({formation_energy: r.data?.defect_formation_energy_eV})},
+      {tool: 'compute_migration_barrier',
+       params: {image_energies_eV: '[-500.0, -499.68, -499.75, -499.9]', migrating_species: 'I-'}},
+      {tool: 'build_ionmonger_input',
+       params: {device_stack: '["FTO","TiO2","MAPbI3","Spiro-OMeTAD","Au"]', defect_density_cm3: 1e15, ion_mobility_cm2_Vs: 1e-12, ion_density_cm3: 1e18},
+       extract: (r) => ({sim_input: r.data?.simulator_input})},
+      {tool: 'run_ionmonger_simulation_mock', params: {mode: 'JV'},
+       mapKey: (prev) => ({simulator_input: prev.sim_input}),
+       extract: (r) => ({pce_fwd: r.data?.pce_fwd_percent})},
+      {tool: 'parse_hysteresis_curve',
+       params: {forward_metrics: '{"pce":21.5,"jsc":24.5,"voc":1.12,"ff":78.3}', reverse_metrics: '{"pce":19.0,"jsc":24.5,"voc":1.08,"ff":68.8}'}},
+    ]
+  },
+  {
+    name: 'Band Alignment → Recombination',
+    steps: [
+      {tool: 'compute_band_alignment',
+       params: {perovskite_vbm: -5.43, perovskite_cbm: -3.88, contact_work_function: -4.0, contact_type: 'ETL'},
+       extract: (r) => ({band_data: r.data})},
+      {tool: 'infer_interface_recombination_mechanism',
+       params: {trpl_results: '{"tau1_ns":12,"tau2_ns":85}', eis_results: '{"recombination_resistance_ohm":120}', jv_results: '{"voc_v":1.08,"ideality_factor":2.1}'},
+       mapKey: (prev) => ({band_alignment: prev.band_data})},
+    ]
+  },
+  {
+    name: 'Full Evidence Table',
+    steps: [
+      {tool: 'compute_migration_barrier',
+       params: {image_energies_eV: '[-500.0,-499.68,-499.75,-499.9]', migrating_species: 'I-'},
+       extract: (r) => ({neb_data: r.data})},
+      {tool: 'compute_band_alignment',
+       params: {perovskite_vbm: -5.43, perovskite_cbm: -3.88, contact_work_function: -4.0, contact_type: 'ETL'},
+       extract: (r) => ({band_data: r.data})},
+      {tool: 'build_mechanism_evidence_table',
+       params: {
+         claims: '[{"claim":"Ion migration causes J-V hysteresis"},{"claim":"A-site cation rotation stabilizes cubic phase"},{"claim":"Interface recombination dominates at ETL/perovskite"}]',
+         evidence_sources: '[{"source_name":"DFT NEB","data":{"activation_energy_eV":0.32},"reliability":"high"},{"source_name":"IonMonger sim","data":{"hysteresis_index_percent":7.9},"reliability":"medium"},{"source_name":"EIS","data":{"recombination_resistance_ohm":120},"reliability":"medium"},{"source_name":"TRPL","data":{"tau1_ns":12,"tau2_ns":85},"reliability":"medium"},{"source_name":"PDynA","data":{"octahedral_tilting":{"mean_tilt_angle_deg":13.5}},"reliability":"high"},{"source_name":"DFT band alignment","data":{"favorable":true},"reliability":"high"}]'
+       }},
+    ]
+  },
+  // ---- Materials Design workflows ----
+  {
+    name: 'LCMGM → Enumerate → SMACT → Stability',
+    steps: [
+      {tool: 'generate_lcmgm_candidates_mock',
+       params: {target_family: 'ABX3', max_candidates: 10},
+       extract: (r) => ({lcmgm: r.data})},
+      {tool: 'enumerate_abx3_candidates',
+       params: {A_site_options: '["Cs+","MA+","FA+"]', B_site_options: '["Pb2+","Sn2+"]', X_site_options: '["I-","Br-"]', max_candidates: 20},
+       extract: (r) => ({enum_abx3: r.data})},
+      {tool: 'smact_filter_candidates',
+       mapKey: (prev) => ({candidates: prev.enum_abx3?.candidates || []}),
+       extract: (r) => ({smact: r.data})},
+      {tool: 'compute_goldschmidt_tolerance_factor',
+       params: {r_A: 1.88, r_B: 1.19, r_X: 2.20},
+       extract: (r) => ({tol: r.data})},
+      {tool: 'compute_octahedral_factor',
+       params: {r_B: 1.19, r_X: 2.20},
+       extract: (r) => ({oct: r.data})},
+    ]
+  },
+  {
+    name: 'Stability Screening → Structure → CIF',
+    steps: [
+      {tool: 'compute_goldschmidt_tolerance_factor',
+       params: {r_A: 1.88, r_B: 1.19, r_X: 2.20},
+       extract: (r) => ({tol: r.data})},
+      {tool: 'compute_octahedral_factor',
+       params: {r_B: 1.19, r_X: 2.20},
+       extract: (r) => ({oct: r.data})},
+      {tool: 'build_initial_structure_mock',
+       params: {formula: 'CsPbI3', structure_type: 'ABX3'},
+       extract: (r) => ({struct: r.data})},
+      {tool: 'write_cif_with_pymatgen_mock',
+       mapKey: (prev) => ({structure_record: {formula: 'CsPbI3', structure_type: 'ABX3'}})},
+    ]
+  },
+  {
+    name: 'DFT Preparation Chain',
+    steps: [
+      {tool: 'prepare_qe_relax_input',
+       params: {structure_id: 'struct-abc12345'},
+       extract: (r) => ({qe: r.data})},
+      {tool: 'prepare_mp_like_vasp_input',
+       params: {structure_id: 'struct-abc12345', workflow_type: 'relax'},
+       extract: (r) => ({vasp: r.data})},
+    ]
+  },
+  {
+    name: 'Database Query → Dedup → Rank',
+    steps: [
+      {tool: 'query_materials_database_mock',
+       params: {formula: 'CsPbI3', database: 'materials_project'},
+       extract: (r) => ({records: r.data?.records})},
+      {tool: 'deduplicate_known_materials',
+       params: {candidates: '[{"formula":"CsPbI3"},{"formula":"CsSnI3"},{"formula":"Cs2AgBiBr6"}]'},
+       mapKey: (prev) => ({database_records: prev.records}),
+       extract: (r) => ({novel: r.data?.novel_candidates})},
+      {tool: 'rank_material_targets',
+       mapKey: (prev) => ({candidates: prev.novel}),
+       extract: (r) => ({ranked: r.data?.ranked_candidates})},
+    ]
+  },
+  {
+    name: 'HHPM → AiiDA Workflow',
+    steps: [
+      {tool: 'build_hhpm_candidate',
+       params: {organic_cation: 'PEA', metal: 'Pb', halide: 'I'},
+       extract: (r) => ({hhpm: r.data})},
+      {tool: 'reduce_cation_orientation_space_mock',
+       mapKey: (prev) => ({candidate: prev.hhpm?.candidate}),
+       extract: (r) => ({reduced: r.data})},
+      {tool: 'prepare_aiida_hhpm_workflow_mock',
+       mapKey: (prev) => ({candidate: prev.hhpm?.candidate}),
+       extract: (r) => ({aiida: r.data})},
+    ]
+  },
+  // ---- Characterization & Prediction workflows ----
+  {
+    name: 'PL Video → PCE Prediction → Process Window',
+    steps: [
+      {tool: 'load_pl_video_metadata',
+       params: {video_path: 'video-default-001'},
+       extract: (r) => ({video_id: r.data?.video_id})},
+      {tool: 'extract_temporal_pl_features_mock',
+       mapKey: (prev) => ({video_id: prev.video_id}),
+       extract: (r) => ({pl_features: r.data})},
+      {tool: 'predict_pce_from_pl_video_mock',
+       mapKey: (prev) => ({pl_features: prev.pl_features}),
+       extract: (r) => ({pce: r.data?.predicted_pce_percent})},
+      {tool: 'compute_xai_attribution_mock',
+       mapKey: (prev) => ({sample_features: prev.pl_features})},
+      {tool: 'recommend_process_window',
+       params: {process_variables: '{"antisolvent_delay_s":[5,15],"annealing_temp_C":[100,150]}'},
+       mapKey: (prev) => ({
+         characterization_summary: {
+           spatial_uniformity_score: prev.pl_features?.spatial_uniformity_score || 0.7,
+           perovskite_fraction: 0.75,
+           pinhole_density_per_um2: 0.02,
+         }
+       })},
+    ]
+  },
+  {
+    name: 'SEM → Morphology Scoring',
+    steps: [
+      {tool: 'segment_sem_image_mock',
+       params: {image_path: 'sem_001.tif', classes: '["perovskite","PbI2","pinhole","background"]'},
+       extract: (r) => ({seg: r.data})},
+      {tool: 'quantify_phase_fraction',
+       mapKey: (prev) => ({segmentation_result: prev.seg}),
+       extract: (r) => ({phase: r.data})},
+      {tool: 'compute_grain_size_distribution_mock',
+       mapKey: (prev) => ({segmentation_id: prev.seg?.segmentation_id}),
+       extract: (r) => ({grains: r.data})},
+      {tool: 'compute_pinhole_density',
+       params: {image_area_um2: 100},
+       mapKey: (prev) => ({class_area_fraction: prev.seg?.class_area_fraction}),
+       extract: (r) => ({pinholes: r.data})},
+      {tool: 'score_film_morphology',
+       mapKey: (prev) => ({
+         phase_fraction: prev.phase,
+         grain_statistics: prev.grains,
+         pinhole_metrics: prev.pinholes,
+       })},
+    ]
+  },
+  {
+    name: 'JV → Hysteresis → Stability',
+    steps: [
+      {tool: 'parse_jv_curve',
+       params: {
+         voltage_V: '[0.0,0.2,0.4,0.6,0.8,0.9,1.0,1.05,1.08,1.10,1.12]',
+         current_density_mA_cm2: '[-25.0,-24.9,-24.8,-24.5,-23.0,-20.0,-12.0,-5.0,-1.0,0.5,2.0]',
+       },
+       extract: (r) => ({jv_fwd: r.data})},
+      {tool: 'analyze_hysteresis',
+       params: {
+         forward_metrics: '{"pce":21.5,"jsc":24.5,"voc":1.12,"ff":78.3}',
+         reverse_metrics: '{"pce":19.0,"jsc":24.5,"voc":1.08,"ff":68.8}',
+       },
+       extract: (r) => ({hysteresis: r.data})},
+      {tool: 'integrate_eqe_spectrum',
+       params: {
+         wavelength_nm: '[300,400,500,600,700,800]',
+         eqe_percent: '[5,40,80,85,60,10]',
+       },
+       extract: (r) => ({eqe: r.data})},
+      {tool: 'analyze_stability_curve',
+       params: {
+         time_h: '[0,200,500,800,1000,1500,2000]',
+         normalized_pce: '[1.0,0.98,0.95,0.90,0.85,0.76,0.70]',
+         condition: 'MPP_85C',
+       },
+       extract: (r) => ({stability: r.data})},
+      {tool: 'validate_device_claim',
+       params: {
+         claim: 'High-efficiency stable perovskite solar cell with PCE>21% and T80>1000h',
+         statistics: '{"n_devices":30,"mean_pce":21.5,"std_pce":0.5}',
+       },
+       mapKey: (prev) => ({
+         metrics: {pce: 21.5, jsc: 24.5, voc: 1.12, ff: 78.3},
+         stability: prev.stability,
+       })},
+    ]
+  },
+  {
+    name: 'ML Prediction Chain',
+    steps: [
+      {tool: 'featurize_device_record',
+       params: {device_record: '{"perovskite":"Cs0.05FA0.95PbI3","etl":"SnO2","htl":"Spiro-OMeTAD","antisolvent":"chlorobenzene","annealing_temp_C":120,"annealing_time_min":25,"absorber_thickness_nm":520}'},
+       extract: (r) => ({features: r.data})},
+      {tool: 'train_property_model_mock',
+       params: {target: 'PCE', model_type: 'random_forest'},
+       mapKey: (prev) => ({
+         dataset: [
+           {pce:21.5},{pce:19.8},{pce:23.1},{pce:20.0},{pce:22.0},
+           {pce:18.5},{pce:21.0},{pce:19.5},{pce:22.5},{pce:20.5},
+         ]
+       }),
+       extract: (r) => ({model_id: r.data?.model_id})},
+      {tool: 'predict_device_property_mock',
+       params: {device_record: '{"perovskite":"Cs0.05FA0.95PbI3","etl":"SnO2","absorber_thickness_nm":520}'},
+       mapKey: (prev) => ({model_id: prev.model_id}),
+       extract: (r) => ({prediction: r.data})},
+      {tool: 'explain_prediction_mock',
+       params: {device_record: '{"perovskite":"Cs0.05FA0.95PbI3","etl":"SnO2","absorber_thickness_nm":520}'},
+       mapKey: (prev) => ({model_id: prev.model_id})},
+    ]
+  },
+];
+
+function renderWorkflows() {
+  let html = '';
+  WORKFLOWS.forEach((wf, idx) => {
+    html += `<div class="wf-card">
+      <div class="wf-name">${escHtml(wf.name)}</div>
+      <div class="wf-steps">
+        ${wf.steps.map((s, si) => {
+          const ext = s.params && Object.keys(s.params).length > 0
+            ? ` (${Object.keys(s.params).map(k => `${k}=${JSON.stringify(s.params[k])}`).join(', ').slice(0,40)}...)`
+            : '';
+          return `<div class="wf-step" id="wf-${idx}-s-${si}"><span class="step-num">${si+1}</span>${s.tool}${ext}</div>`;
+        }).join('<div class="wf-arrow">&#x2193;</div>')}
+      </div>
+      <button class="btn btn-primary btn-sm wf-run-btn" onclick="runWorkflow(${idx})">Run Chain</button>
+    </div>`;
+  });
+  document.getElementById('wf-list').innerHTML = html;
+}
+
+async function runWorkflow(idx) {
+  const wf = WORKFLOWS[idx];
+  let prevOutputs = {};
+  for (let si = 0; si < wf.steps.length; si++) {
+    const step = wf.steps[si];
+    const stepEl = document.getElementById(`wf-${idx}-s-${si}`);
+    if (stepEl) { stepEl.classList.add('running'); stepEl.querySelector('.step-num').textContent = '...'; }
+
+    // Build params
+    let params = {...step.params};
+    if (step.mapKey) Object.assign(params, step.mapKey(prevOutputs));
+    // Parse JSON string params
+    for (const [k, v] of Object.entries(params)) {
+      if (typeof v === 'string' && (v.startsWith('[') || v.startsWith('{'))) {
+        try { params[k] = JSON.parse(v); } catch(e) {}
+      }
+    }
+
+    S.selected = S.tools.find(t => t.name === step.tool);
+    if (!S.selected) { console.error('Tool not found:', step.tool); break; }
+    await executeTool(step.tool, params);
+
+    if (stepEl) { stepEl.classList.remove('running'); stepEl.classList.add(S.results?.success ? 'done' : 'done'); stepEl.querySelector('.step-num').textContent = S.results?.success ? '✓' : '✗'; }
+    if (S.results?.success && step.extract) {
+      prevOutputs = step.extract(S.results);
+    }
+    if (!S.results?.success) break;
+  }
+  // Select last tool and show results
+  if (wf.steps.length > 0) {
+    const last = wf.steps[wf.steps.length-1];
+    selectTool(last.tool);
+  }
+}
+
+// ============================================================
+// Helpers
+// ============================================================
+function escHtml(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function updateServerDot() {
+  const badge = document.getElementById('server-badge');
+  badge.innerHTML = S.serverOk
+    ? '<span class="dot ok"></span> connected'
+    : '<span class="dot err"></span> disconnected';
+  badge.style.background = S.serverOk ? 'var(--success-bg)' : 'var(--error-bg)';
+  badge.style.color = S.serverOk ? 'var(--success)' : 'var(--error)';
+}
+
+// ============================================================
+// Init
+// ============================================================
+checkHealth();
+setInterval(checkHealth, 15000);
+</script>
+</body>
+</html>

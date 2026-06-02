@@ -1,0 +1,9 @@
+{
+  "include": ["app", "alembic"],
+  "executionEnvironments": [
+    { "root": "." }
+  ],
+  "extraPaths": ["."],
+  "venvPath": ".",
+  "reportMissingImports": "warning"
+}

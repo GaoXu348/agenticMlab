@@ -1,0 +1,67 @@
+# docker-compose for the material agent lab.
+# Build context for the backend is the repo root so we can include EasyAgent.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: lab
+      POSTGRES_DB: lab
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      PG_DSN: postgresql+asyncpg://lab:lab@postgres:5432/lab
+      PG_DSN_SYNC: postgresql+psycopg2://lab:lab@postgres:5432/lab
+      REDIS_URL: redis://redis:6379/0
+      LITELLM_MODEL: ${LITELLM_MODEL:-gpt-4o-mini}
+      LAB_TICK_INTERVAL_MS: ${LAB_TICK_INTERVAL_MS:-400}
+      LAB_SNAPSHOT_EVERY_TICKS: ${LAB_SNAPSHOT_EVERY_TICKS:-50}
+      LAB_MAX_TICKS_PER_RUN: ${LAB_MAX_TICKS_PER_RUN:-200}
+      LAB_DEFAULT_BRANCH: ${LAB_DEFAULT_BRANCH:-main}
+      LAB_WIPE_ON_BOOT: ${LAB_WIPE_ON_BOOT:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Vite inlines import.meta.env.VITE_* at build time, so these must be
+        # passed as build args (not just `environment`).
+        VITE_BACKEND_HTTP: ${VITE_BACKEND_HTTP:-http://localhost:8000}
+        VITE_BACKEND_WS: ${VITE_BACKEND_WS:-ws://localhost:8000/ws/observe}
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:

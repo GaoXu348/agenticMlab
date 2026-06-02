@@ -1,0 +1,27 @@
+debug: false
+
+summary_model: gemini-3-flash
+
+models:
+  gemini-3-flash:
+    api_type: openai
+    base_url: https://openrouter.ai/api/v1
+    api_key: sk-your-api-key-here
+    aliases:
+      - google/gemini-3-flash-preview
+    cost:
+      input_cost_per_token:  0.00000050
+      output_cost_per_token: 0.00000300
+      max_input_tokens:      1000000
+      max_output_tokens:     65536
+  gpt-5.5:
+    api_type: openai
+    base_url: https://openrouter.ai/api/v1
+    api_key: sk-your-api-key-here
+    aliases:
+      - openai/gpt-5.5
+    cost:
+      input_cost_per_token:  0.00000500
+      output_cost_per_token: 0.00003000
+      max_input_tokens:      922000
+      max_output_tokens:     128000

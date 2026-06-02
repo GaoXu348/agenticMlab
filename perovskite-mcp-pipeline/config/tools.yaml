@@ -1,0 +1,683 @@
+# Perovskite MCP Pipeline — Tool Registry Configuration
+# ======================================================
+
+# Server configuration
+server:
+  name: "perovskite-mcp-server"
+  host: "0.0.0.0"
+  port: 8000
+  log_level: "INFO"
+
+# Tool registration
+tools:
+  - name: "goldschmidt_tolerance_factor"
+    module_path: "tools.materials_design.tolerance_factor"
+    class_name: "GoldschmidtToleranceFactor"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      version: "0.1.0"
+      description: "Calculate Goldschmidt tolerance factor for perovskite stability prediction"
+
+  - name: "octahedral_factor"
+    module_path: "tools.materials_design.octahedral_factor"
+    class_name: "OctahedralFactor"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "计算钙钛矿八面体因子μ=rB/rX，判断BX₆八面体几何合理性"
+      tags: [perovskite, octahedral, geometry, screening]
+      priority: highest
+
+  - name: "abx3_candidate_generator"
+    module_path: "tools.materials_design.candidate_generator"
+    class_name: "ABX3CandidateGenerator"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "生成ABX₃钙钛矿候选材料，自动筛查电荷平衡/容忍因子/八面体因子"
+      tags: [perovskite, high-throughput, screening, composition]
+      priority: highest
+      estimated_runtime_s: 10
+
+  - name: "structure_builder"
+    module_path: "tools.materials_design.structure_builder"
+    class_name: "StructureBuilder"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "构建钙钛矿晶体结构，支持超胞、位点替换、格式导出"
+      tags: [perovskite, structure, pymatgen, ase, cif]
+      priority: highest
+      requires_pymatgen: true
+      requires_ase: true
+
+  - name: "materials_project_query"
+    module_path: "tools.materials_design.materials_project_query"
+    class_name: "MaterialsProjectQuery"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "查询Materials Project数据库，获取钙钛矿结构/能量/相稳定性"
+      tags: [perovskite, database, materials-project, formation-energy]
+      priority: highest
+      requires_api_key: MP_API_KEY
+
+  # ---- Mechanism Analysis tools (14 tools, Phase 1 mock) ----
+
+  - name: "run_mace_md_mock"
+    module_path: "tools.mechanism"
+    class_name: "run_mace_md_mock"
+    enabled: true
+    category: "mechanism"
+    metadata:
+      description: "模拟 MACE-MP0 机器学习力场分子动力学 (Phase 1 mock)"
+      tags: [perovskite, mace, mlff, molecular-dynamics, mock]
+      priority: high
+      phase: 1
+
+  - name: "load_md_trajectory"
+    module_path: "tools.mechanism"
+    class_name: "load_md_trajectory"
+    enabled: true
+    category: "mechanism"
+    metadata:
+      description: "加载/模拟 MD 轨迹数据，支持 XDATCAR/xyz/extxyz 等格式"
+      tags: [perovskite, trajectory, md, io]
+      priority: high
+      phase: 1
+
+  - name: "analyze_pdyna_descriptors_mock"
+    module_path: "tools.mechanism"
+    class_name: "analyze_pdyna_descriptors_mock"
+    enabled: true
+    category: "mechanism"
+    metadata:
+      description: "模拟 PDynA 结构动力学描述符分析 (八面体倾斜/A位取向/局域晶格)"
+      tags: [perovskite, pdyna, dynamics, descriptors, mock]
+      priority: high
+      phase: 1
+
+  - name: "compute_octahedral_tilting"
+    module_path: "tools.mechanism"
+    class_name: "compute_octahedral_tilting"
+    enabled: true
+    category: "mechanism"
+    metadata:
+      description: "计算 BX₆ 八面体倾斜角及 Glazer notation 分类"
+      tags: [perovskite, octahedral, tilting, glazer, structure]
+      priority: highest
+      phase: 1
+
+  - name: "compute_a_site_orientation"
+    module_path: "tools.mechanism"
+    class_name: "compute_a_site_orientation"
+    enabled: true
+    category: "mechanism"
+    metadata:
+      description: "计算 A 位阳离子取向序参量 S₂ 及旋转无序程度"
+      tags: [perovskite, orientation, order-parameter, dipole]
+      priority: highest
+      phase: 1
+
+  - name: "compute_defect_formation_energy"
+    module_path: "tools.mechanism"
+    class_name: "compute_defect_formation_energy"
+    enabled: true
+    category: "mechanism"
+    metadata:
+      description: "从 DFT 总能量计算缺陷形成能 ΔH_f(D,q) 并分类缺陷能级"
+      tags: [perovskite, defect, formation-energy, dft, thermodynamics]
+      priority: highest
+      phase: 1
+
+  - name: "compute_migration_barrier"
+    module_path: "tools.mechanism"
+    class_name: "compute_migration_barrier"
+    enabled: true
+    category: "mechanism"
+    metadata:
+      description: "从 NEB 镜像能量计算离子迁移活化能并评估迁移性"
+      tags: [perovskite, neb, migration, barrier, ion-transport]
+      priority: highest
+      phase: 1
+
+  - name: "build_ionmonger_input"
+    module_path: "tools.mechanism"
+    class_name: "build_ionmonger_input"
+    enabled: true
+    category: "mechanism"
+    metadata:
+      description: "构建 IonMonger 漂移扩散模拟输入 (n-i-p/p-i-n 标准叠层)"
+      tags: [perovskite, ionmonger, drift-diffusion, device, input-builder]
+      priority: high
+      phase: 1
+
+  - name: "run_ionmonger_simulation_mock"
+    module_path: "tools.mechanism"
+    class_name: "run_ionmonger_simulation_mock"
+    enabled: true
+    category: "mechanism"
+    metadata:
+      description: "模拟 IonMonger J-V/迟滞/阻抗/瞬态模拟 (Phase 1 mock)"
+      tags: [perovskite, ionmonger, jv, hysteresis, mock]
+      priority: high
+      phase: 1
+
+  - name: "parse_hysteresis_curve"
+    module_path: "tools.mechanism"
+    class_name: "parse_hysteresis_curve"
+    enabled: true
+    category: "mechanism"
+    metadata:
+      description: "解析正反扫 J-V 曲线，计算迟滞指数并推断可能机理"
+      tags: [perovskite, hysteresis, jv, analysis]
+      priority: highest
+      phase: 1
+
+  - name: "compute_band_alignment"
+    module_path: "tools.mechanism"
+    class_name: "compute_band_alignment"
+    enabled: true
+    category: "mechanism"
+    metadata:
+      description: "计算钙钛矿/传输层带阶偏移，判断 ETL/HTL 界面是否有利于载流子提取"
+      tags: [perovskite, band-alignment, interface, etl, htl]
+      priority: highest
+      phase: 1
+
+  - name: "infer_interface_recombination_mechanism"
+    module_path: "tools.mechanism"
+    class_name: "infer_interface_recombination_mechanism"
+    enabled: true
+    category: "mechanism"
+    metadata:
+      description: "基于 band alignment/TRPL/EIS/JV 证据链推断界面复合主导机理"
+      tags: [perovskite, recombination, interface, inference, multi-source]
+      priority: highest
+      phase: 1
+
+  - name: "infer_dynamic_instability_mechanism"
+    module_path: "tools.mechanism"
+    class_name: "infer_dynamic_instability_mechanism"
+    enabled: true
+    category: "mechanism"
+    metadata:
+      description: "综合 PDynA 描述符和离子迁移势垒推断动态不稳定性机理"
+      tags: [perovskite, instability, dynamics, pdyna, risk-assessment]
+      priority: highest
+      phase: 1
+
+  - name: "build_mechanism_evidence_table"
+    module_path: "tools.mechanism"
+    class_name: "build_mechanism_evidence_table"
+    enabled: true
+    category: "mechanism"
+    metadata:
+      description: "将 DFT/MD/device/characterization 结果聚合为发表级机理论据表"
+      tags: [perovskite, evidence, table, publication, mechanism]
+      priority: highest
+      phase: 1
+
+  # ---- Characterization & Prediction tools (19 tools, Phase 1 mock) ----
+
+  - name: "load_pl_video_metadata"
+    module_path: "tools.characterization_prediction"
+    class_name: "load_pl_video_metadata"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Load in-situ PL video metadata (Phase 1 mock — no real video I/O)"
+      tags: [perovskite, pl, video, in-situ, mock]
+      priority: high
+      phase: 1
+
+  - name: "extract_temporal_pl_features_mock"
+    module_path: "tools.characterization_prediction"
+    class_name: "extract_temporal_pl_features_mock"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Mock extraction of temporal PL features (nucleation, crystallization kinetics)"
+      tags: [perovskite, pl, kinetics, features, mock]
+      priority: high
+      phase: 1
+
+  - name: "predict_pce_from_pl_video_mock"
+    module_path: "tools.characterization_prediction"
+    class_name: "predict_pce_from_pl_video_mock"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Mock PCE prediction from in-situ PL features using heuristic formula"
+      tags: [perovskite, pce, prediction, pl, mock]
+      priority: high
+      phase: 1
+
+  - name: "compute_xai_attribution_mock"
+    module_path: "tools.characterization_prediction"
+    class_name: "compute_xai_attribution_mock"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Mock XAI attribution for PL-based PCE predictions"
+      tags: [perovskite, xai, attribution, pl, mock]
+      priority: high
+      phase: 1
+
+  - name: "recommend_process_window"
+    module_path: "tools.characterization_prediction"
+    class_name: "recommend_process_window"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Recommend antisolvent/annealing process window from characterization data (real rule-based logic)"
+      tags: [perovskite, process, optimization, antisolvent, annealing]
+      priority: highest
+      phase: 1
+
+  - name: "segment_sem_image_mock"
+    module_path: "tools.characterization_prediction"
+    class_name: "segment_sem_image_mock"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Mock SEM image semantic segmentation (perovskite/PbI2/pinhole/background)"
+      tags: [perovskite, sem, segmentation, image, mock]
+      priority: high
+      phase: 1
+
+  - name: "quantify_phase_fraction"
+    module_path: "tools.characterization_prediction"
+    class_name: "quantify_phase_fraction"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Calculate phase area fractions and interpret film quality (real calculation)"
+      tags: [perovskite, phase, fraction, film-quality, sem]
+      priority: highest
+      phase: 1
+
+  - name: "compute_grain_size_distribution_mock"
+    module_path: "tools.characterization_prediction"
+    class_name: "compute_grain_size_distribution_mock"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Mock grain size distribution statistics from segmented image"
+      tags: [perovskite, grain-size, morphology, sem, mock]
+      priority: high
+      phase: 1
+
+  - name: "compute_pinhole_density"
+    module_path: "tools.characterization_prediction"
+    class_name: "compute_pinhole_density"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Calculate pinhole density and severity from segmentation (real calculation)"
+      tags: [perovskite, pinhole, defect, film-quality, sem]
+      priority: highest
+      phase: 1
+
+  - name: "score_film_morphology"
+    module_path: "tools.characterization_prediction"
+    class_name: "score_film_morphology"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Composite film morphology score (phase purity, grain size, pinhole coverage) — real weighted scoring"
+      tags: [perovskite, morphology, scoring, film-quality]
+      priority: highest
+      phase: 1
+
+  - name: "parse_jv_curve"
+    module_path: "tools.characterization_prediction"
+    class_name: "parse_jv_curve"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Parse J-V curve: extract Voc, Jsc, FF, PCE (real calculation)"
+      tags: [perovskite, jv, solar-cell, pce, characterization]
+      priority: highest
+      phase: 1
+
+  - name: "analyze_hysteresis"
+    module_path: "tools.characterization_prediction"
+    class_name: "analyze_hysteresis"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Calculate hysteresis index from forward/reverse J-V metrics (real calculation)"
+      tags: [perovskite, hysteresis, jv, ion-migration]
+      priority: highest
+      phase: 1
+
+  - name: "integrate_eqe_spectrum"
+    module_path: "tools.characterization_prediction"
+    class_name: "integrate_eqe_spectrum"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Integrate EQE spectrum against AM1.5G to estimate Jsc (real calculation)"
+      tags: [perovskite, eqe, jsc, integration, quantum-efficiency]
+      priority: highest
+      phase: 1
+
+  - name: "analyze_stability_curve"
+    module_path: "tools.characterization_prediction"
+    class_name: "analyze_stability_curve"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Calculate T80, T90, and degradation rate from stability data (real calculation)"
+      tags: [perovskite, stability, degradation, t80, lifetime]
+      priority: highest
+      phase: 1
+
+  - name: "featurize_device_record"
+    module_path: "tools.characterization_prediction"
+    class_name: "featurize_device_record"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Convert device record into ML features (one-hot encoding + normalization) — real calculation"
+      tags: [perovskite, featurization, ml, one-hot, encoding]
+      priority: highest
+      phase: 1
+
+  - name: "train_property_model_mock"
+    module_path: "tools.characterization_prediction"
+    class_name: "train_property_model_mock"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Mock training of property prediction model (RF, XGBoost, GP)"
+      tags: [perovskite, ml, training, prediction, mock]
+      priority: high
+      phase: 1
+
+  - name: "predict_device_property_mock"
+    module_path: "tools.characterization_prediction"
+    class_name: "predict_device_property_mock"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Mock prediction of device properties using trained model"
+      tags: [perovskite, ml, prediction, device, mock]
+      priority: high
+      phase: 1
+
+  - name: "explain_prediction_mock"
+    module_path: "tools.characterization_prediction"
+    class_name: "explain_prediction_mock"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Mock SHAP/LIME-style explanation of device property predictions"
+      tags: [perovskite, shap, lime, xai, explanation, mock]
+      priority: high
+      phase: 1
+
+  - name: "validate_device_claim"
+    module_path: "tools.characterization_prediction"
+    class_name: "validate_device_claim"
+    enabled: true
+    category: "characterization_prediction"
+    metadata:
+      description: "Check whether a device claim is supported by evidence (real rule-based scoring)"
+      tags: [perovskite, validation, claim, evidence, statistics]
+      priority: highest
+      phase: 1
+
+  # ---- Materials Design tools (20 tools, Phase 1 mock/real mix) ----
+
+  - name: "generate_lcmgm_candidates_mock"
+    module_path: "tools.materials_design"
+    class_name: "generate_lcmgm_candidates_mock"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Mock LCMGM lattice-constrained generative model for perovskite candidate generation"
+      tags: [perovskite, lcmgm, generation, candidate, mock]
+      priority: high
+      phase: 1
+
+  - name: "enumerate_abx3_candidates"
+    module_path: "tools.materials_design"
+    class_name: "enumerate_abx3_candidates"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Enumerate ABX3 perovskite candidates via Cartesian product with charge neutrality check"
+      tags: [perovskite, enumeration, abx3, screening, composition]
+      priority: highest
+      phase: 1
+
+  - name: "enumerate_double_perovskites"
+    module_path: "tools.materials_design"
+    class_name: "enumerate_double_perovskites"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Enumerate A2BB'X6 double perovskite candidates with B≠B' constraint"
+      tags: [perovskite, double-perovskite, enumeration, a2bbx6]
+      priority: highest
+      phase: 1
+
+  - name: "enumerate_2d_perovskites"
+    module_path: "tools.materials_design"
+    class_name: "enumerate_2d_perovskites"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Enumerate 2D RP/DJ perovskite candidates with spacer cation selection"
+      tags: [perovskite, 2d, ruddlesden-popper, dion-jacobson, enumeration]
+      priority: highest
+      phase: 1
+
+  - name: "smact_filter_candidates"
+    module_path: "tools.materials_design"
+    class_name: "smact_filter_candidates"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Mock SMACT filtering of candidate compositions (charge neutrality + electronegativity rules)"
+      tags: [perovskite, smact, filter, screening, mock]
+      priority: high
+      phase: 1
+
+  - name: "check_charge_neutrality"
+    module_path: "tools.materials_design"
+    class_name: "check_charge_neutrality"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Real formula parsing + oxidation state lookup for charge neutrality verification"
+      tags: [perovskite, charge-neutrality, validation, formula]
+      priority: highest
+      phase: 1
+
+  - name: "compute_goldschmidt_tolerance_factor"
+    module_path: "tools.materials_design"
+    class_name: "compute_goldschmidt_tolerance_factor"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Calculate Goldschmidt tolerance factor t = (rA+rX)/(sqrt(2)*(rB+rX)) with real Shannon radii"
+      tags: [perovskite, goldschmidt, tolerance-factor, stability, screening]
+      priority: highest
+      phase: 1
+
+  - name: "compute_octahedral_factor"
+    module_path: "tools.materials_design"
+    class_name: "compute_octahedral_factor"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Calculate octahedral factor mu = rB/rX for BX6 octahedron geometry check"
+      tags: [perovskite, octahedral, geometry, screening]
+      priority: highest
+      phase: 1
+
+  - name: "build_initial_structure_mock"
+    module_path: "tools.materials_design"
+    class_name: "build_initial_structure_mock"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Mock initial structure builder with lattice templates (cubic/tetragonal/orthorhombic)"
+      tags: [perovskite, structure, cif, lattice, mock]
+      priority: high
+      phase: 1
+
+  - name: "write_cif_with_pymatgen_mock"
+    module_path: "tools.materials_design"
+    class_name: "write_cif_with_pymatgen_mock"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Mock pymatgen CIF writer stub with template-based output"
+      tags: [perovskite, cif, pymatgen, structure, mock]
+      priority: high
+      phase: 1
+
+  - name: "prepare_qe_relax_input"
+    module_path: "tools.materials_design"
+    class_name: "prepare_qe_relax_input"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Generate mock Quantum ESPRESSO pw.x relax input cards for perovskite structures"
+      tags: [perovskite, quantum-espresso, dft, input, relax, mock]
+      priority: high
+      phase: 1
+
+  - name: "prepare_mp_like_vasp_input"
+    module_path: "tools.materials_design"
+    class_name: "prepare_mp_like_vasp_input"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Generate mock VASP INCAR/KPOINTS input following Materials Project conventions"
+      tags: [perovskite, vasp, dft, input, materials-project, mock]
+      priority: high
+      phase: 1
+
+  - name: "query_materials_database_mock"
+    module_path: "tools.materials_design"
+    class_name: "query_materials_database_mock"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Mock cross-database query (MP/OQMD/NOMAD/OPTIMADE) for perovskite materials"
+      tags: [perovskite, database, materials-project, oqmd, nomad, mock]
+      priority: high
+      phase: 1
+
+  - name: "deduplicate_known_materials"
+    module_path: "tools.materials_design"
+    class_name: "deduplicate_known_materials"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Real formula-matching deduplication against a known-materials list"
+      tags: [perovskite, deduplication, novelty, screening]
+      priority: highest
+      phase: 1
+
+  - name: "compute_formation_energy"
+    module_path: "tools.materials_design"
+    class_name: "compute_formation_energy"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Calculate formation energy deltaH_f = E_total - sum(n_i*mu_i) from component chemical potentials"
+      tags: [perovskite, formation-energy, thermodynamics, stability]
+      priority: highest
+      phase: 1
+
+  - name: "compute_hull_distance_mock"
+    module_path: "tools.materials_design"
+    class_name: "compute_hull_distance_mock"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Mock convex hull distance calculation for phase stability assessment"
+      tags: [perovskite, hull-distance, phase-stability, convex-hull, mock]
+      priority: high
+      phase: 1
+
+  - name: "rank_material_targets"
+    module_path: "tools.materials_design"
+    class_name: "rank_material_targets"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Real multi-objective ranking via min-max normalization + weighted sum scoring"
+      tags: [perovskite, ranking, multi-objective, screening, pareto]
+      priority: highest
+      phase: 1
+
+  - name: "build_hhpm_candidate"
+    module_path: "tools.materials_design"
+    class_name: "build_hhpm_candidate"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Real HHPM monolayer composition builder for hybrid halide perovskite monolayers"
+      tags: [perovskite, hhpm, monolayer, 2d, composition]
+      priority: highest
+      phase: 1
+
+  - name: "reduce_cation_orientation_space_mock"
+    module_path: "tools.materials_design"
+    class_name: "reduce_cation_orientation_space_mock"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Mock symmetry-adapted cation orientation space reduction for HHPM"
+      tags: [perovskite, orientation, symmetry, hhpm, mock]
+      priority: high
+      phase: 1
+
+  - name: "prepare_aiida_hhpm_workflow_mock"
+    module_path: "tools.materials_design"
+    class_name: "prepare_aiida_hhpm_workflow_mock"
+    enabled: true
+    category: "materials_design"
+    metadata:
+      description: "Mock AiiDA workflow preparation for HHPM high-throughput screening"
+      tags: [perovskite, aiida, workflow, hhpm, high-throughput, mock]
+      priority: high
+      phase: 1
+
+# Pipeline templates for common workflows
+pipeline_templates:
+  structure_optimization:
+    name: "Structure Optimization"
+    description: "Optimize perovskite crystal structure"
+    steps: []
+
+  electronic_calculation:
+    name: "Electronic Structure Calculation"
+    description: "Compute band structure and DOS"
+    steps: []
+
+  stability_analysis:
+    name: "Stability Analysis"
+    description: "Evaluate perovskite stability metrics"
+    steps: []
+
+  full_screening:
+    name: "Full Screening Pipeline"
+    description: "Complete structure to electronic to stability screening"
+    steps: []
+
+# Agent Lab OS integration
+agent_config:
+  agent_endpoint: ""
+  api_version: "v1"
+  timeout_seconds: 30
+  retry_count: 3
+  tool_discovery_enabled: true

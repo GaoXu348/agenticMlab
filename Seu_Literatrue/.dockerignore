@@ -1,0 +1,31 @@
+# 编译产物
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 本地缓存(不要带进镜像)
+cache_pdf/
+*.pdf
+
+# 本地敏感配置
+.env
+.env.*
+!.env.example
+
+# 开发期临时文件
+_diag.py
+*.log
+.DS_Store
+
+# 版本控制
+.git/
+.gitignore
+.gitattributes
+
+# IDE
+.vscode/
+.idea/

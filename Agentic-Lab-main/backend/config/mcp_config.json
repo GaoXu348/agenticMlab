@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "literature": {
+      "url": "http://localhost:7860/mcp",
+      "transport": "streamable-http",
+      "auth": "${MCP_LITERATURE_TOKEN}",
+      "timeout": 120000
+    },
+    "perovskite": {
+      "url": "http://localhost:7861/mcp",
+      "transport": "streamable-http",
+      "timeout": 60000
+    }
+  }
+}
